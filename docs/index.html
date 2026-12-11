@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Courier Assignment Results</title>
+<style>
+* { box-sizing: border-box }
+body { margin: 0; background: #f4f7fa; color: #152b40; font: 16px/1.55 system-ui, sans-serif }
+main { max-width: 910px; margin: auto; padding: 32px 20px }
+h1 { font-size: clamp(2rem, 5vw, 3.4rem); line-height: 1.08; margin-bottom: .5rem }
+section { margin: 24px 0; background: white; border: 1px solid #d6e0e9; border-radius: 12px; padding: 22px }
+h2 { margin-top: 0 }
+fieldset { border: 0; padding: 0; margin: 0 }
+label { display: inline-block; padding: 6px 14px 6px 0 }
+button { color: inherit; font: inherit; padding: 4px 10px; border: 1px solid #adc1d3; background: white; border-radius: 6px; cursor: pointer }
+button[aria-pressed="true"] { background: #152b40; color: white }
+.rank { margin: 12px 0; display: grid; grid-template-columns: 4rem 1fr 2.5rem; gap: 8px; align-items: center }
+meter { width: 100%; height: 22px; accent-color: #087b77 }
+table { width: 100%; border-collapse: collapse; text-align: left }
+td, th { padding: 8px; border-bottom: 1px solid #d6e0e9 }
+tr.active { background: #e1f4f2 }
+a { color: #075c87 }
+</style>
+</head>
+<body>
+<main>
+<header>
+<h1>Courier Assignment Results</h1>
+<p>Explore how nine search methods ranked and how distance changed with expected courier acceptances.</p>
+<p><a href="https://github.com/AbdurRahman04/AbdurRahman04-Decomposition-Search-for-Acceptance-Aware-Courier-Assignment-in-Crowdsourced-Delivery">Project on GitHub</a> · <a href="https://colab.research.google.com/github/AbdurRahman04/AbdurRahman04-Decomposition-Search-for-Acceptance-Aware-Courier-Assignment-in-Crowdsourced-Delivery/blob/main/AA_CHRAP_extension_v4_documented.ipynb">Open in Google Colab</a></p>
+</header>
+<section>
+<h2>Mean rank by method</h2>
+<p>Reported over ten instances. Lower ranks indicate better performance.</p>
+<fieldset><legend>Show methods</legend><div id="filters"></div></fieldset>
+<div id="ranks" aria-live="polite"></div>
+</section>
+<section>
+<h2>Acceptance and distance</h2>
+<p>Three reported settings for the Shgardi case with 40 requests. Select a setting to highlight its result.</p>
+<div id="settings"></div>
+<p id="selection" aria-live="polite"></p>
+<table><thead><tr><th>Setting</th><th>Expected acceptances</th><th>Distance (km)</th></tr></thead><tbody id="tradeoff"></tbody></table>
+</section>
+<p>Source: project notebook, Sections 15 and 20. The values shown were transcribed from the notebook’s reported results.</p>
+</main>
+<script>
+const ranks = Object.entries({DEC:1.3, ALNS:2.1, GEO:3.3, ATS:4.0, SA:4.7, TS:6.2, VNS:7.0, GA:7.6, AGA:8.8});
+const filters = document.querySelector('#filters');
+const rankChart = document.querySelector('#ranks');
+function renderRanks() {
+  rankChart.replaceChildren();
+  for (const input of filters.querySelectorAll('input:checked')) {
+    const [method, rank] = ranks[Number(input.value)];
+    const row = document.createElement('div');
+    row.className = 'rank';
+    row.innerHTML = `<span>${method}</span><meter min="0" max="9" value="${rank}" aria-label="${method} mean rank"></meter><span>${rank.toFixed(1)}</span>`;
+    rankChart.append(row);
+  }
+  if (!rankChart.children.length) rankChart.textContent = 'Select a method to show its rank.';
+}
+ranks.forEach(([method], index) => {
+  const label = document.createElement('label');
+  label.innerHTML = `<input type="checkbox" value="${index}" checked> ${method}`;
+  filters.append(label);
+});
+filters.addEventListener('change', renderRanks);
+renderRanks();
+const plans = [['Minimum distance', 28.76, 200.88], ['α = 0.5', 31.17, 230.54], ['Acceptance only', 31.43, 280.05]];
+const settings = document.querySelector('#settings');
+const table = document.querySelector('#tradeoff');
+function selectPlan(index) {
+  [...settings.children].forEach((button, i) => button.setAttribute('aria-pressed', String(index === i)));
+  [...table.children].forEach((row, i) => row.classList.toggle('active', index === i));
+  const [name, acceptances, distance] = plans[index];
+  document.querySelector('#selection').textContent = `${name} · ${acceptances.toFixed(2)} expected acceptances · ${distance.toFixed(2)} km`;
+}
+plans.forEach(([name, acceptances, distance], index) => {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.textContent = name;
+  button.addEventListener('click', () => selectPlan(index));
+  settings.append(button);
+  const row = table.insertRow();
+  for (const value of [name, acceptances.toFixed(2), distance.toFixed(2)]) row.insertCell().textContent = value;
+});
+selectPlan(1);
+</script>
+</body>
+</html>
