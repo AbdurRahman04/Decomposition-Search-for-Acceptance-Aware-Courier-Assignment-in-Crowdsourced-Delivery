@@ -17,6 +17,9 @@ button { font: inherit; border: 1px solid #6a8aab; border-radius: 7px; backgroun
 button.primary { background: #a1d9ff; color: #10233b }
 canvas { width: 100%; height: 300px; display: block; background: #111e2d; border-radius: 10px; cursor: crosshair }
 .legend { display: flex; flex-wrap: wrap; gap: 14px; font-size: .9rem }
+body.embedded main { padding: 0 }
+body.embedded nav, body.embedded h1 { display: none }
+body.embedded main > p:first-of-type { margin-top: 0 }
 .local { color: #75d1ff } .tabu { color: #ffbb76 } .blocked { color: #ff8b98 }
 dl { display: grid; grid-template-columns: repeat(auto-fit,minmax(110px,1fr)); gap: 8px; margin: 14px 0 }
 dl div { padding: 8px; background: #101e2f; border-radius: 7px }
@@ -55,6 +58,9 @@ dt { font-size: .82rem; color: #c2d4e6 } dd { margin: 0; font: 600 1.15rem syste
 </main>
 <script>
 const byId = id => document.getElementById(id);
+const embedded = new URLSearchParams(location.search).has('embed');
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+document.body.classList.toggle('embedded', embedded);
 const canvas = byId('landscape');
 const ctx = canvas.getContext('2d');
 const start = byId('start');
@@ -70,6 +76,7 @@ const ceiling = Math.ceil(Math.max(...values));
 const stepLimit = 150;
 let state;
 let timer;
+let animationFrame;
 
 function stop() {
   clearInterval(timer);
@@ -79,8 +86,9 @@ function stop() {
 
 function reset() {
   stop();
+  cancelAnimationFrame(animationFrame);
   const position = Number(start.value);
-  state = {iteration: 0, local: position, tabu: position, best: position, expires: new Map()};
+  state = {iteration: 0, local: position, tabu: position, best: position, history: [{local: position, tabu: position}], expires: new Map()};
   render('Both searches start at the same position. Step through the moves or click Run.');
 }
 
@@ -116,11 +124,24 @@ function step() {
     }
   }
   state.iteration = iteration;
+  state.history.push({local: state.local, tabu: state.tabu});
   const localMessage = state.local === previousLocal
     ? 'Local search has no improving neighbor.'
     : 'Local search improves its objective.';
   if (iteration >= stepLimit) stop();
   render(iteration === stepLimit ? `${localMessage} ${tabuMessage} Iteration limit reached.` : `${localMessage} ${tabuMessage}`);
+  if (!reducedMotion) animateMove();
+}
+
+function animateMove() {
+  cancelAnimationFrame(animationFrame);
+  const began = performance.now();
+  function frame(now) {
+    const progress = Math.min(1, (now - began) / 220);
+    draw(1 - (1 - progress) ** 3);
+    if (progress < 1) animationFrame = requestAnimationFrame(frame);
+  }
+  animationFrame = requestAnimationFrame(frame);
 }
 
 function render(message) {
@@ -135,7 +156,7 @@ function render(message) {
   draw();
 }
 
-function draw() {
+function draw(progress = 1) {
   const width = canvas.clientWidth;
   const height = canvas.clientHeight;
   const pixelRatio = window.devicePixelRatio || 1;
@@ -173,19 +194,45 @@ function draw() {
   ctx.lineTo(x(minimum) - 9, y(values[minimum]));
   ctx.closePath();
   ctx.stroke();
-  for (const [position, color, size] of [[state.local, '#75d1ff', 8], [state.tabu, '#ffbb76', 5]]) {
+  const trail = state.history.slice(-18);
+  for (const [method, color, size] of [['local', '#75d1ff', 8], ['tabu', '#ffbb76', 6]]) {
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 2.5;
+    for (let i = 1; i < trail.length; i++) {
+      const from = trail[i - 1][method];
+      const to = trail[i][method];
+      if (from === to) continue;
+      const fraction = i === trail.length - 1 ? progress : 1;
+      ctx.globalAlpha = 0.18 + 0.6 * i / trail.length;
+      ctx.beginPath();
+      ctx.moveTo(x(from), y(values[from]));
+      ctx.lineTo(x(from) + (x(to) - x(from)) * fraction,
+        y(values[from]) + (y(values[to]) - y(values[from])) * fraction);
+      ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
+    const target = state[method];
+    const previous = trail.at(-2)?.[method] ?? target;
+    const markerX = x(previous) + (x(target) - x(previous)) * progress;
+    const markerY = y(values[previous]) + (y(values[target]) - y(values[previous])) * progress;
     ctx.fillStyle = color;
+    ctx.shadowColor = color;
+    ctx.shadowBlur = 12;
     ctx.beginPath();
-    ctx.arc(x(position), y(values[position]), size, 0, 2 * Math.PI);
+    ctx.arc(markerX, markerY, size, 0, 2 * Math.PI);
     ctx.fill();
+    ctx.shadowBlur = 0;
   }
 }
 
 byId('step').addEventListener('click', () => { stop(); step(); });
+function play() {
+  run.textContent = 'Pause';
+  timer = setInterval(step, 320);
+}
 run.addEventListener('click', () => {
   if (timer !== undefined) { stop(); return; }
-  run.textContent = 'Pause';
-  timer = setInterval(step, 280);
+  play();
 });
 byId('reset').addEventListener('click', reset);
 for (const input of [start, radius, tenure]) input.addEventListener('input', reset);
@@ -195,7 +242,8 @@ canvas.addEventListener('click', event => {
   start.value = Math.max(0, Math.min(80, Math.round((relativeX - 38) * 80 / (canvas.clientWidth - 56))));
   reset();
 });
-new ResizeObserver(draw).observe(canvas);
+new ResizeObserver(() => draw()).observe(canvas);
 reset();
+if (embedded && !reducedMotion) play();
 </script>
 </html>
