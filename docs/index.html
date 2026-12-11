@@ -21,9 +21,36 @@ table { width: 100%; border-collapse: collapse; text-align: left }
 td, th { padding: 8px; border-bottom: 1px solid #d6e0e9 }
 tr.active { background: #e1f4f2 }
 a { color: #075c87 }
-.demo { background: #101b2a; color: #edf4ff; }
+.demo { background: #101b2a; color: #edf4ff; scroll-margin-top: 16px; }
 .demo a { color: #a1d9ff; }
-.demo iframe { width: 100%; height: 890px; display: block; border: 0; }
+.demo button { font:inherit; padding:6px 12px; color:#fff; border:1px solid #6286ac; background:#243c58; border-radius:7px; cursor:pointer }
+.demo button:disabled { opacity:.55 }
+.demo #run { background:#80c9ff; color:#102234; border-color:#80c9ff; font-weight:700; min-width:5em }
+.demo .controls { align-items:center; margin:0 0 10px }
+.demo #timeline { margin:12px 0; accent-color:#80c9ff }
+.demo .chart-panel { border:1px solid #344b63; border-radius:12px; background:#132136; overflow:hidden }
+.demo .chart-legend { display:flex; flex-wrap:wrap; gap:6px 18px; margin:0; padding:10px 14px 0; font-size:.86rem }
+.demo .chart-legend span { display:inline-flex; align-items:center; gap:7px }
+.demo .chart-legend span::before { content:''; width:20px; border-top:3px solid #80c9ff }
+.demo .chart-legend .best::before { border-top:3px dashed #ffca83 }
+.demo .chart-area { position:relative }
+#objective-chart { display:block; width:100%; height:clamp(230px,40vw,360px); cursor:crosshair }
+#objective-chart:focus-visible { outline:2px solid #80c9ff; outline-offset:-4px }
+#objective-chart[hidden], .demo [hidden] { display:none }
+.demo .chart-tooltip { position:absolute; pointer-events:none; max-width:min(210px,calc(100% - 16px)); padding:8px 10px; background:#0c1728; border:1px solid #51739a; border-radius:6px; font-size:.81rem; box-shadow:0 4px 18px #0005 }
+.demo .chart-tooltip span { display:block }
+.demo #chart-hint { padding:0 14px; font-size:.85rem; color:#c4d5e8 }
+#dec-preview img { width:100%; height:auto; display:block }
+.demo #metrics,.demo #couriers { display:grid; grid-template-columns:repeat(auto-fit,minmax(118px,1fr)); gap:8px; margin:10px 0 }
+.demo .card { background:#1b2c41; border:1px solid #324a64; border-radius:9px; padding:9px }
+.demo .card strong,.demo .card span { display:block }
+.demo .card span { font-size:.87rem }
+.demo h3 { margin:12px 0 2px; font-size:1.1rem }
+.demo #requests { display:grid; grid-template-columns:repeat(10,minmax(0,1fr)); gap:5px; margin:10px 0 }
+.demo .request { padding:4px 0; text-align:center; border-radius:5px; color:#101b2a; font-weight:750; font-size:.78rem; transition:background-color .25s,transform .25s }
+.demo .request.changed { transform:translateY(-3px); outline:2px solid #fff }
+@media(max-width:540px){ .demo #requests{grid-template-columns:repeat(8,minmax(0,1fr))} }
+@media(prefers-reduced-motion:reduce){ .demo .request{transition:none} }
 #budget-line { position: absolute; inset: 0 auto 0 0; width: 2px; background: #986016; pointer-events: none; transition: left .15s ease; }
 #plot button.over-budget { opacity: .35; }
 @media(prefers-reduced-motion: reduce) { #budget-line { transition: none; } }
@@ -46,10 +73,35 @@ select { font: inherit; color: inherit; padding: 6px; border: 1px solid #91a7b8;
 <p>Explore how nine search methods ranked and how distance changed with expected courier acceptances.</p>
 <p><a href="https://github.com/AbdurRahman04/AbdurRahman04-Decomposition-Search-for-Acceptance-Aware-Courier-Assignment-in-Crowdsourced-Delivery">Project on GitHub</a> · <a href="https://colab.research.google.com/github/AbdurRahman04/AbdurRahman04-Decomposition-Search-for-Acceptance-Aware-Courier-Assignment-in-Crowdsourced-Delivery/blob/main/AA_CHRAP_extension_v4_documented.ipynb">Open in Google Colab</a></p>
 </header>
-<section class="demo">
-<h2>Watch DEC assign couriers and requests</h2>
-<iframe id="dec-replay" src="search.html?embed&amp;v=objective1" title="Interactive DEC objective chart and assignment replay"></iframe>
-<a href="search.html?v=objective1">Open the DEC replay on its own</a>
+<section class="demo" id="dec-chart" aria-labelledby="dec-heading">
+<h2 id="dec-heading">DEC objective and assignment replay</h2>
+<p>Original Shgardi instance with 5 couriers, 3 hubs and 40 requests.</p>
+<div id="dec-controls" class="controls" hidden>
+<button id="run" type="button">Play</button>
+<button id="step" type="button">Step</button>
+<button id="reset" type="button">Reset</button>
+<span id="progress"></span>
+</div>
+<div class="chart-panel">
+<p class="chart-legend" id="dec-legend" hidden><span>DEC objective</span><span class="best">Best feasible shown</span></p>
+<div class="chart-area">
+<a id="dec-preview" href="dec_objective.png"><img src="dec_objective.png" width="1166" height="390" alt="DEC objective across 100 recorded states on Shgardi data. The best feasible value improves from 23.525 to 24.545."></a>
+<canvas id="objective-chart" tabindex="0" aria-label="Interactive DEC objective chart" aria-describedby="chart-hint" hidden></canvas>
+<div class="chart-tooltip" id="chart-tooltip" hidden aria-hidden="true"><strong></strong><span></span><span></span></div>
+</div>
+<p id="chart-hint" hidden>Click or tap the line chart to inspect a state. Use the arrow keys when the chart has focus.</p>
+</div>
+<div id="dec-details" hidden>
+<input id="timeline" type="range" min="0" value="0" aria-label="Replay position">
+<div id="metrics"></div>
+<h3>Courier hub assignments</h3>
+<div id="couriers"></div>
+<h3>Delivery requests</h3>
+<p>Each tile is a request. Its color identifies the assigned courier. A white border marks a changed assignment.</p>
+<div id="requests"></div>
+</div>
+<noscript><p>The objective chart is visible above. Enable JavaScript to play the recorded run or inspect individual states.</p></noscript>
+<p>The chart shows 100 recorded states from one run of the notebook model with seed 42 and a 5 second DEC time limit.</p>
 </section>
 <section>
 <h2>Mean rank by method</h2>
@@ -76,23 +128,10 @@ select { font: inherit; color: inherit; padding: 6px; border: 1px solid #91a7b8;
 </section>
 <p>Source: project notebook, Sections 15 and 20. The values shown were transcribed from the notebook’s reported results.</p>
 </main>
+<script src="dec_trace.js?v=decchart2" defer></script>
+<script src="dec_chart.js?v=decchart2" defer></script>
+<script src="dec_replay.js?v=decchart2" defer></script>
 <script>
-const replay = document.querySelector('#dec-replay');
-let replayResize;
-function fitReplay() {
-  replayResize?.disconnect();
-  const content = replay.contentDocument?.querySelector('main');
-  if (!content) return;
-  const resize = () => {
-    replay.style.height = `${Math.ceil(content.getBoundingClientRect().height) + 1}px`;
-  };
-  replayResize = new ResizeObserver(resize);
-  replayResize.observe(content);
-  resize();
-}
-replay.addEventListener('load', fitReplay);
-fitReplay();
-
 const ranks = Object.entries({DEC:1.3, ALNS:2.1, GEO:3.3, ATS:4.0, SA:4.7, TS:6.2, VNS:7.0, GA:7.6, AGA:8.8});
 const filters = document.querySelector('#filters');
 const reference = document.querySelector('#reference');
