@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Local search and tabu search</title>
+<style>
+* { box-sizing: border-box }
+body { margin: 0; background: #101b2a; color: #edf4ff; font: 16px/1.55 system-ui, sans-serif }
+main { max-width: 1080px; margin: auto; padding: 32px 20px }
+h1 { font-size: clamp(2rem, 5vw, 3.5rem); line-height: 1.08; margin: 18px 0 }
+a { color: #a1d9ff }
+.panel { background: #172638; border: 1px solid #34475d; border-radius: 16px; padding: 20px; display: grid; grid-template-columns: 225px minmax(0,1fr); gap: 24px }
+.controls label { display: block; margin-bottom: 14px }
+input[type=range] { display: block; width: 100%; accent-color: #77ccff }
+output { float: right }
+button { font: inherit; border: 1px solid #6a8aab; border-radius: 7px; background: #263c55; color: #fff; padding: 5px 10px; cursor: pointer }
+button.primary { background: #a1d9ff; color: #10233b }
+canvas { width: 100%; height: 300px; display: block; background: #111e2d; border-radius: 10px; cursor: crosshair }
+.legend { display: flex; flex-wrap: wrap; gap: 14px; font-size: .9rem }
+.local { color: #75d1ff } .tabu { color: #ffbb76 } .blocked { color: #ff8b98 }
+dl { display: grid; grid-template-columns: repeat(auto-fit,minmax(110px,1fr)); gap: 8px; margin: 14px 0 }
+dl div { padding: 8px; background: #101e2f; border-radius: 7px }
+dt { font-size: .82rem; color: #c2d4e6 } dd { margin: 0; font: 600 1.15rem system-ui }
+#insight { min-height: 3em; margin-bottom: 0 }
+@media(max-width: 680px) { .panel { grid-template-columns: 1fr } canvas { height: 240px } }
+</style>
+<main>
+<nav><a href="./">Project results</a></nav>
+<h1>Local search and tabu search</h1>
+<p>Watch two searches explore the same objective. Local search only accepts improving moves. Tabu search can move uphill and temporarily blocks a return to recently visited positions.</p>
+<div class="panel">
+<div class="controls">
+<label>Starting position <output id="start-value"></output><input id="start" type="range" min="0" max="80" value="9"></label>
+<label>Neighborhood radius <output id="radius-value"></output><input id="radius" type="range" min="1" max="8" value="2"></label>
+<label>Tabu tenure <output id="tenure-value"></output><input id="tenure" type="range" min="1" max="16" value="8"></label>
+<label><input id="aspiration" type="checkbox" checked> Allow a tabu move if it sets a new best</label>
+<button class="primary" id="step">Step</button>
+<button id="run">Run</button>
+<button id="reset">Reset</button>
+</div>
+<div>
+<p class="legend"><span class="local">● Local search</span><span class="tabu">● Tabu search</span><span class="blocked">│ Tabu positions</span><span>◇ Global minimum</span></p>
+<canvas id="landscape" aria-label="Objective by position. Use the starting position slider to pick a point with the keyboard.">Objective landscape. The text below gives the current results.</canvas>
+<dl>
+<div><dt>Iteration</dt><dd id="iteration"></dd></div>
+<div><dt>Local objective</dt><dd id="local"></dd></div>
+<div><dt>Tabu objective</dt><dd id="tabu"></dd></div>
+<div><dt>Tabu best</dt><dd id="best"></dd></div>
+<div><dt>Global minimum</dt><dd id="minimum"></dd></div>
+</dl>
+<p id="insight" aria-live="polite"></p>
+</div>
+</div>
+<p>This example uses a synthetic objective with 81 positions to illustrate search behavior. The <a href="./">project results</a> use the courier assignment experiments.</p>
+</main>
+<script>
+const byId = id => document.getElementById(id);
+const canvas = byId('landscape');
+const ctx = canvas.getContext('2d');
+const start = byId('start');
+const radius = byId('radius');
+const tenure = byId('tenure');
+const aspiration = byId('aspiration');
+const run = byId('run');
+const values = Array.from({length: 81}, (_, x) =>
+  2 + 0.002 * (x - 61) ** 2 + 1.35 * (1 + Math.cos(x * 0.34)) + 0.50 * Math.sin(x * 0.78)
+);
+const minimum = values.indexOf(Math.min(...values));
+const ceiling = Math.ceil(Math.max(...values));
+const stepLimit = 150;
+let state;
+let timer;
+
+function stop() {
+  clearInterval(timer);
+  timer = undefined;
+  run.textContent = 'Run';
+}
+
+function reset() {
+  stop();
+  const position = Number(start.value);
+  state = {iteration: 0, local: position, tabu: position, best: position, expires: new Map()};
+  render('Both searches start at the same position. Step through the moves or click Run.');
+}
+
+function neighbors(position) {
+  const distance = Number(radius.value);
+  return values.map((_, index) => index)
+    .filter(index => index !== position && Math.abs(index - position) <= distance)
+    .sort((a, b) => values[a] - values[b] || a - b);
+}
+
+function step() {
+  if (state.iteration >= stepLimit) return;
+  const previousLocal = state.local;
+  const nextLocal = neighbors(state.local)[0];
+  if (values[nextLocal] < values[state.local]) state.local = nextLocal;
+
+  const iteration = state.iteration + 1;
+  for (const [position, expiry] of state.expires) {
+    if (expiry < iteration) state.expires.delete(position);
+  }
+  const nextTabu = neighbors(state.tabu).find(position =>
+    !state.expires.has(position) || (aspiration.checked && values[position] < values[state.best])
+  );
+  let tabuMessage = 'Tabu search waits for a move to become available.';
+  if (nextTabu !== undefined) {
+    const uphill = values[nextTabu] > values[state.tabu];
+    state.expires.set(state.tabu, iteration + Number(tenure.value));
+    state.tabu = nextTabu;
+    tabuMessage = uphill ? 'Tabu search accepts an uphill move.' : 'Tabu search moves to a lower objective.';
+    if (values[nextTabu] < values[state.best]) {
+      state.best = nextTabu;
+      tabuMessage = 'Tabu search finds a new best objective.';
+    }
+  }
+  state.iteration = iteration;
+  const localMessage = state.local === previousLocal
+    ? 'Local search has no improving neighbor.'
+    : 'Local search improves its objective.';
+  if (iteration >= stepLimit) stop();
+  render(iteration === stepLimit ? `${localMessage} ${tabuMessage} Iteration limit reached.` : `${localMessage} ${tabuMessage}`);
+}
+
+function render(message) {
+  for (const input of [start, radius, tenure]) byId(`${input.id}-value`).textContent = input.value;
+  byId('iteration').textContent = state.iteration;
+  for (const [label, position] of Object.entries({local: state.local, tabu: state.tabu, best: state.best, minimum})) {
+    byId(label).textContent = values[position].toFixed(3);
+  }
+  byId('insight').textContent = message;
+  byId('step').disabled = state.iteration >= stepLimit;
+  run.disabled = state.iteration >= stepLimit;
+  draw();
+}
+
+function draw() {
+  const width = canvas.clientWidth;
+  const height = canvas.clientHeight;
+  const pixelRatio = window.devicePixelRatio || 1;
+  canvas.width = width * pixelRatio;
+  canvas.height = height * pixelRatio;
+  ctx.scale(pixelRatio, pixelRatio);
+  const x = position => 38 + (width - 56) * position / 80;
+  const y = value => height - 33 - (height - 50) * value / ceiling;
+  ctx.font = '12px system-ui';
+  ctx.fillStyle = '#c2d4e6';
+  ctx.strokeStyle = '#34475d';
+  for (let value = 0; value <= ceiling; value += 2) {
+    ctx.fillText(value, 12, y(value) + 4);
+    ctx.beginPath();
+    ctx.moveTo(x(0), y(value));
+    ctx.lineTo(x(80), y(value));
+    ctx.stroke();
+  }
+  for (const position of [0, 20, 40, 60, 80]) ctx.fillText(position, x(position) - 6, height - 10);
+  ctx.strokeStyle = '#a9bed3';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  values.forEach((value, position) => {
+    if (position === 0) ctx.moveTo(x(position), y(value));
+    else ctx.lineTo(x(position), y(value));
+  });
+  ctx.stroke();
+  ctx.fillStyle = '#ff8b98';
+  for (const position of state.expires.keys()) ctx.fillRect(x(position) - 1, y(0) - 12, 2, 12);
+  ctx.strokeStyle = '#edf4ff';
+  ctx.beginPath();
+  ctx.moveTo(x(minimum), y(values[minimum]) - 9);
+  ctx.lineTo(x(minimum) + 9, y(values[minimum]));
+  ctx.lineTo(x(minimum), y(values[minimum]) + 9);
+  ctx.lineTo(x(minimum) - 9, y(values[minimum]));
+  ctx.closePath();
+  ctx.stroke();
+  for (const [position, color, size] of [[state.local, '#75d1ff', 8], [state.tabu, '#ffbb76', 5]]) {
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.arc(x(position), y(values[position]), size, 0, 2 * Math.PI);
+    ctx.fill();
+  }
+}
+
+byId('step').addEventListener('click', () => { stop(); step(); });
+run.addEventListener('click', () => {
+  if (timer !== undefined) { stop(); return; }
+  run.textContent = 'Pause';
+  timer = setInterval(step, 280);
+});
+byId('reset').addEventListener('click', reset);
+for (const input of [start, radius, tenure]) input.addEventListener('input', reset);
+aspiration.addEventListener('change', reset);
+canvas.addEventListener('click', event => {
+  const relativeX = event.clientX - canvas.getBoundingClientRect().left;
+  start.value = Math.max(0, Math.min(80, Math.round((relativeX - 38) * 80 / (canvas.clientWidth - 56))));
+  reset();
+});
+new ResizeObserver(draw).observe(canvas);
+reset();
+</script>
+</html>
