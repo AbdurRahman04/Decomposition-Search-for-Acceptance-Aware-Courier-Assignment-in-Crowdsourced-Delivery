@@ -2,248 +2,124 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Local search and tabu search</title>
+<title>DEC courier assignment replay</title>
 <style>
-* { box-sizing: border-box }
-body { margin: 0; background: #101b2a; color: #edf4ff; font: 16px/1.55 system-ui, sans-serif }
-main { max-width: 1080px; margin: auto; padding: 32px 20px }
-h1 { font-size: clamp(2rem, 5vw, 3.5rem); line-height: 1.08; margin: 18px 0 }
-a { color: #a1d9ff }
-.panel { background: #172638; border: 1px solid #34475d; border-radius: 16px; padding: 20px; display: grid; grid-template-columns: 225px minmax(0,1fr); gap: 24px }
-.controls label { display: block; margin-bottom: 14px }
-input[type=range] { display: block; width: 100%; accent-color: #77ccff }
-output { float: right }
-button { font: inherit; border: 1px solid #6a8aab; border-radius: 7px; background: #263c55; color: #fff; padding: 5px 10px; cursor: pointer }
-button.primary { background: #a1d9ff; color: #10233b }
-canvas { width: 100%; height: 300px; display: block; background: #111e2d; border-radius: 10px; cursor: crosshair }
-.legend { display: flex; flex-wrap: wrap; gap: 14px; font-size: .9rem }
-body.embedded main { padding: 0 }
-body.embedded nav, body.embedded h1 { display: none }
-body.embedded main > p:first-of-type { margin-top: 0 }
-.local { color: #75d1ff } .tabu { color: #ffbb76 } .blocked { color: #ff8b98 }
-dl { display: grid; grid-template-columns: repeat(auto-fit,minmax(110px,1fr)); gap: 8px; margin: 14px 0 }
-dl div { padding: 8px; background: #101e2f; border-radius: 7px }
-dt { font-size: .82rem; color: #c2d4e6 } dd { margin: 0; font: 600 1.15rem system-ui }
-#insight { min-height: 3em; margin-bottom: 0 }
-@media(max-width: 680px) { .panel { grid-template-columns: 1fr } canvas { height: 240px } }
+body { margin: 0; color: #eff5ff; background: #101b2a; font: 16px/1.5 system-ui, sans-serif }
+main { max-width: 980px; margin: auto; padding: 24px }
+h1 { line-height: 1.1 } a { color: #a1d9ff }
+.embedded main { padding: 0 } .embedded nav,.embedded h1 { display: none }
+.controls { display:flex; gap:8px; flex-wrap:wrap; align-items:center }
+button { font:inherit; padding:6px 12px; color:white; border:1px solid #6286ac; background:#243c58; border-radius:7px; cursor:pointer }
+button:disabled { opacity:.55 }
+input { width:100%; accent-color:#80c9ff; margin:12px 0 }
+#metrics,#couriers { display:grid; grid-template-columns:repeat(auto-fit,minmax(118px,1fr)); gap:8px; margin:10px 0 }
+.card { background:#1b2c41; border:1px solid #324a64; border-radius:9px; padding:9px }
+.card strong,.card span { display:block } .card span { font-size:.87rem }
+#requests { display:grid; grid-template-columns:repeat(10,minmax(0,1fr)); gap:5px; margin:10px 0 }
+.request { padding:4px 0; text-align:center; border-radius:5px; color:#101b2a; font-weight:750; font-size:.78rem; transition:background-color .25s,transform .25s }
+.request.changed { transform:translateY(-3px); outline:2px solid #fff }
+h2 { margin:12px 0 2px; font-size:1.1rem } p { margin:7px 0 12px }
+@media(max-width:540px){ #requests{grid-template-columns:repeat(8,minmax(0,1fr))} }
+@media(prefers-reduced-motion:reduce){.request{transition:none}}
 </style>
 <main>
 <nav><a href="./">Project results</a></nav>
-<h1>Local search and tabu search</h1>
-<p>Watch two searches explore the same objective. Local search only accepts improving moves. Tabu search can move uphill and temporarily blocks a return to recently visited positions.</p>
-<div class="panel">
-<div class="controls">
-<label>Starting position <output id="start-value"></output><input id="start" type="range" min="0" max="80" value="9"></label>
-<label>Neighborhood radius <output id="radius-value"></output><input id="radius" type="range" min="1" max="8" value="2"></label>
-<label>Tabu tenure <output id="tenure-value"></output><input id="tenure" type="range" min="1" max="16" value="8"></label>
-<label><input id="aspiration" type="checkbox" checked> Allow a tabu move if it sets a new best</label>
-<button class="primary" id="step">Step</button>
-<button id="run">Run</button>
-<button id="reset">Reset</button>
-</div>
-<div>
-<p class="legend"><span class="local">● Local search</span><span class="tabu">● Tabu search</span><span class="blocked">│ Tabu positions</span><span>◇ Global minimum</span></p>
-<canvas id="landscape" aria-label="Objective by position. Use the starting position slider to pick a point with the keyboard.">Objective landscape. The text below gives the current results.</canvas>
-<dl>
-<div><dt>Iteration</dt><dd id="iteration"></dd></div>
-<div><dt>Local objective</dt><dd id="local"></dd></div>
-<div><dt>Tabu objective</dt><dd id="tabu"></dd></div>
-<div><dt>Tabu best</dt><dd id="best"></dd></div>
-<div><dt>Global minimum</dt><dd id="minimum"></dd></div>
-</dl>
-<p id="insight" aria-live="polite"></p>
-</div>
-</div>
-<p>This example uses a synthetic objective with 81 positions to illustrate search behavior. The <a href="./">project results</a> use the courier assignment experiments.</p>
+<h1>DEC courier assignment replay</h1>
+<p>Replay a run of the project’s decomposition search on the original Shgardi instance with 5 couriers, 3 hubs and 40 requests.</p>
+<div class="controls"><button id="step">Step</button><button id="run">Play</button><button id="reset">Reset</button><span id="progress"></span></div>
+<input id="timeline" type="range" min="0" value="0" aria-label="Replay position">
+<div id="metrics"></div>
+<h2>Courier hub assignments</h2>
+<div id="couriers"></div>
+<h2>Delivery requests</h2>
+<p>Each tile is a request. Its color identifies the assigned courier. A white border marks a changed assignment.</p>
+<div id="requests"></div>
+<p>Recorded in a separate run of the notebook model with seed 42 and a 5 second DEC time limit. The replay shows selected search states, including candidates that violate model constraints and the final best feasible assignment.</p>
 </main>
+<script src="dec_trace.js"></script>
 <script>
-const byId = id => document.getElementById(id);
+const get = id => document.getElementById(id);
+const frames = decTrace.frames;
+const colors = ['#9dd9ff', '#ffc481', '#a7e9ab', '#e4b5fb', '#f5e38f'];
+const timeline = get('timeline');
+const run = get('run');
 const embedded = new URLSearchParams(location.search).has('embed');
-const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
-document.body.classList.toggle('embedded', embedded);
-const canvas = byId('landscape');
-const ctx = canvas.getContext('2d');
-const start = byId('start');
-const radius = byId('radius');
-const tenure = byId('tenure');
-const aspiration = byId('aspiration');
-const run = byId('run');
-const values = Array.from({length: 81}, (_, x) =>
-  2 + 0.002 * (x - 61) ** 2 + 1.35 * (1 + Math.cos(x * 0.34)) + 0.50 * Math.sin(x * 0.78)
-);
-const minimum = values.indexOf(Math.min(...values));
-const ceiling = Math.ceil(Math.max(...values));
-const stepLimit = 150;
-let state;
 let timer;
-let animationFrame;
+let position = 0;
+document.body.classList.toggle('embedded', embedded);
+timeline.max = frames.length - 1;
 
-function stop() {
+function card(label, value, color) {
+  const item = document.createElement('div');
+  item.className = 'card';
+  const title = document.createElement('strong');
+  title.textContent = label;
+  if (color) title.style.color = color;
+  const details = document.createElement('span');
+  details.textContent = value;
+  item.append(title, details);
+  return item;
+}
+
+const tiles = frames[0].assignments.map((_, index) => {
+  const tile = document.createElement('span');
+  tile.className = 'request';
+  tile.textContent = index + 1;
+  get('requests').append(tile);
+  return tile;
+});
+
+function show(index) {
+  const previous = frames[position];
+  position = index;
+  const frame = frames[index];
+  timeline.value = index;
+  get('progress').textContent = `State ${index + 1} of ${frames.length}`;
+  get('step').disabled = index === frames.length - 1;
+  get('metrics').replaceChildren(
+    card('Search stage', frame.phase),
+    card('Objective', frame.objective.toFixed(3)),
+    card('Feasibility', frame.feasible ? 'Feasible' : 'Violates constraints'),
+    card('Evaluations', frame.evaluations)
+  );
+  const loads = Array(colors.length).fill(0);
+  for (const courier of frame.assignments) if (courier >= 0) loads[courier]++;
+  get('couriers').replaceChildren(...frame.hubs.map((hub, courier) =>
+    card(`Courier ${courier + 1}`, `${hub < 0 ? 'Idle' : `Hub ${hub + 1}`} · ${loads[courier]} requests`, colors[courier])
+  ));
+  tiles.forEach((tile, request) => {
+    const courier = frame.assignments[request];
+    const hub = frame.hubs[courier];
+    tile.style.backgroundColor = colors[courier] || '#95a1b0';
+    tile.classList.toggle('changed', previous.assignments[request] !== courier ||
+      previous.hubs[courier] !== hub);
+    tile.title = `Request ${request + 1} · ${courier < 0 ? 'Unassigned' : `Courier ${courier + 1}`} · ${hub >= 0 ? `Hub ${hub + 1}` : 'No active hub'}`;
+    tile.setAttribute('aria-label', tile.title);
+  });
+}
+
+function pause() {
   clearInterval(timer);
   timer = undefined;
-  run.textContent = 'Run';
+  run.textContent = 'Play';
 }
 
-function reset() {
-  stop();
-  cancelAnimationFrame(animationFrame);
-  const position = Number(start.value);
-  state = {iteration: 0, local: position, tabu: position, best: position, history: [{local: position, tabu: position}], expires: new Map()};
-  render('Both searches start at the same position. Step through the moves or click Run.');
+function advance() {
+  if (position < frames.length - 1) show(position + 1);
+  if (position === frames.length - 1) pause();
 }
 
-function neighbors(position) {
-  const distance = Number(radius.value);
-  return values.map((_, index) => index)
-    .filter(index => index !== position && Math.abs(index - position) <= distance)
-    .sort((a, b) => values[a] - values[b] || a - b);
-}
-
-function step() {
-  if (state.iteration >= stepLimit) return;
-  const previousLocal = state.local;
-  const nextLocal = neighbors(state.local)[0];
-  if (values[nextLocal] < values[state.local]) state.local = nextLocal;
-
-  const iteration = state.iteration + 1;
-  for (const [position, expiry] of state.expires) {
-    if (expiry < iteration) state.expires.delete(position);
-  }
-  const nextTabu = neighbors(state.tabu).find(position =>
-    !state.expires.has(position) || (aspiration.checked && values[position] < values[state.best])
-  );
-  let tabuMessage = 'Tabu search waits for a move to become available.';
-  if (nextTabu !== undefined) {
-    const uphill = values[nextTabu] > values[state.tabu];
-    state.expires.set(state.tabu, iteration + Number(tenure.value));
-    state.tabu = nextTabu;
-    tabuMessage = uphill ? 'Tabu search accepts an uphill move.' : 'Tabu search moves to a lower objective.';
-    if (values[nextTabu] < values[state.best]) {
-      state.best = nextTabu;
-      tabuMessage = 'Tabu search finds a new best objective.';
-    }
-  }
-  state.iteration = iteration;
-  state.history.push({local: state.local, tabu: state.tabu});
-  const localMessage = state.local === previousLocal
-    ? 'Local search has no improving neighbor.'
-    : 'Local search improves its objective.';
-  if (iteration >= stepLimit) stop();
-  render(iteration === stepLimit ? `${localMessage} ${tabuMessage} Iteration limit reached.` : `${localMessage} ${tabuMessage}`);
-  if (!reducedMotion) animateMove();
-}
-
-function animateMove() {
-  cancelAnimationFrame(animationFrame);
-  const began = performance.now();
-  function frame(now) {
-    const progress = Math.min(1, (now - began) / 220);
-    draw(1 - (1 - progress) ** 3);
-    if (progress < 1) animationFrame = requestAnimationFrame(frame);
-  }
-  animationFrame = requestAnimationFrame(frame);
-}
-
-function render(message) {
-  for (const input of [start, radius, tenure]) byId(`${input.id}-value`).textContent = input.value;
-  byId('iteration').textContent = state.iteration;
-  for (const [label, position] of Object.entries({local: state.local, tabu: state.tabu, best: state.best, minimum})) {
-    byId(label).textContent = values[position].toFixed(3);
-  }
-  byId('insight').textContent = message;
-  byId('step').disabled = state.iteration >= stepLimit;
-  run.disabled = state.iteration >= stepLimit;
-  draw();
-}
-
-function draw(progress = 1) {
-  const width = canvas.clientWidth;
-  const height = canvas.clientHeight;
-  const pixelRatio = window.devicePixelRatio || 1;
-  canvas.width = width * pixelRatio;
-  canvas.height = height * pixelRatio;
-  ctx.scale(pixelRatio, pixelRatio);
-  const x = position => 38 + (width - 56) * position / 80;
-  const y = value => height - 33 - (height - 50) * value / ceiling;
-  ctx.font = '12px system-ui';
-  ctx.fillStyle = '#c2d4e6';
-  ctx.strokeStyle = '#34475d';
-  for (let value = 0; value <= ceiling; value += 2) {
-    ctx.fillText(value, 12, y(value) + 4);
-    ctx.beginPath();
-    ctx.moveTo(x(0), y(value));
-    ctx.lineTo(x(80), y(value));
-    ctx.stroke();
-  }
-  for (const position of [0, 20, 40, 60, 80]) ctx.fillText(position, x(position) - 6, height - 10);
-  ctx.strokeStyle = '#a9bed3';
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  values.forEach((value, position) => {
-    if (position === 0) ctx.moveTo(x(position), y(value));
-    else ctx.lineTo(x(position), y(value));
-  });
-  ctx.stroke();
-  ctx.fillStyle = '#ff8b98';
-  for (const position of state.expires.keys()) ctx.fillRect(x(position) - 1, y(0) - 12, 2, 12);
-  ctx.strokeStyle = '#edf4ff';
-  ctx.beginPath();
-  ctx.moveTo(x(minimum), y(values[minimum]) - 9);
-  ctx.lineTo(x(minimum) + 9, y(values[minimum]));
-  ctx.lineTo(x(minimum), y(values[minimum]) + 9);
-  ctx.lineTo(x(minimum) - 9, y(values[minimum]));
-  ctx.closePath();
-  ctx.stroke();
-  const trail = state.history.slice(-18);
-  for (const [method, color, size] of [['local', '#75d1ff', 8], ['tabu', '#ffbb76', 6]]) {
-    ctx.strokeStyle = color;
-    ctx.lineWidth = 2.5;
-    for (let i = 1; i < trail.length; i++) {
-      const from = trail[i - 1][method];
-      const to = trail[i][method];
-      if (from === to) continue;
-      const fraction = i === trail.length - 1 ? progress : 1;
-      ctx.globalAlpha = 0.18 + 0.6 * i / trail.length;
-      ctx.beginPath();
-      ctx.moveTo(x(from), y(values[from]));
-      ctx.lineTo(x(from) + (x(to) - x(from)) * fraction,
-        y(values[from]) + (y(values[to]) - y(values[from])) * fraction);
-      ctx.stroke();
-    }
-    ctx.globalAlpha = 1;
-    const target = state[method];
-    const previous = trail.at(-2)?.[method] ?? target;
-    const markerX = x(previous) + (x(target) - x(previous)) * progress;
-    const markerY = y(values[previous]) + (y(values[target]) - y(values[previous])) * progress;
-    ctx.fillStyle = color;
-    ctx.shadowColor = color;
-    ctx.shadowBlur = 12;
-    ctx.beginPath();
-    ctx.arc(markerX, markerY, size, 0, 2 * Math.PI);
-    ctx.fill();
-    ctx.shadowBlur = 0;
-  }
-}
-
-byId('step').addEventListener('click', () => { stop(); step(); });
 function play() {
+  if (position === frames.length - 1) show(0);
   run.textContent = 'Pause';
-  timer = setInterval(step, 320);
+  timer = setInterval(advance, 550);
 }
-run.addEventListener('click', () => {
-  if (timer !== undefined) { stop(); return; }
-  play();
-});
-byId('reset').addEventListener('click', reset);
-for (const input of [start, radius, tenure]) input.addEventListener('input', reset);
-aspiration.addEventListener('change', reset);
-canvas.addEventListener('click', event => {
-  const relativeX = event.clientX - canvas.getBoundingClientRect().left;
-  start.value = Math.max(0, Math.min(80, Math.round((relativeX - 38) * 80 / (canvas.clientWidth - 56))));
-  reset();
-});
-new ResizeObserver(() => draw()).observe(canvas);
-reset();
-if (embedded && !reducedMotion) play();
+
+get('step').addEventListener('click', () => { pause(); advance(); });
+get('reset').addEventListener('click', () => { pause(); show(0); });
+run.addEventListener('click', () => timer === undefined ? play() : pause());
+timeline.addEventListener('input', () => { pause(); show(Number(timeline.value)); });
+show(0);
+if (embedded && !matchMedia('(prefers-reduced-motion: reduce)').matches) play();
 </script>
 </html>
