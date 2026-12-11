@@ -7,11 +7,13 @@ This repository contains the code and results of our term project report. The pr
 
 ## Explore the project
 
-* [Open in Google Colab](https://colab.research.google.com/github/AbdurRahman04/AbdurRahman04-Decomposition-Search-for-Acceptance-Aware-Courier-Assignment-in-Crowdsourced-Delivery/blob/main/AA_CHRAP_extension_v4_documented.ipynb)
-* [Read the notebook on GitHub](AA_CHRAP_extension_v4_documented.ipynb)
-* [Explore the interactive charts](https://AbdurRahman04.github.io/AbdurRahman04-Decomposition-Search-for-Acceptance-Aware-Courier-Assignment-in-Crowdsourced-Delivery/)
+| Resource | Open |
+| --- | --- |
+| Complete experiment notebook | [![Open in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/AbdurRahman04/AbdurRahman04-Decomposition-Search-for-Acceptance-Aware-Courier-Assignment-in-Crowdsourced-Delivery/blob/main/AA_CHRAP_extension_v4_documented.ipynb) |
+| Interactive results | **[Explore the dashboard](https://abdurrahman04.github.io/AbdurRahman04-Decomposition-Search-for-Acceptance-Aware-Courier-Assignment-in-Crowdsourced-Delivery/)** |
+| Notebook source | [Read on GitHub](AA_CHRAP_extension_v4_documented.ipynb) |
 
-The preview shows the reported mean ranks for all nine methods and three reported acceptance and distance settings. The notebook generates the full results archive when run.
+Use the dashboard to filter method rankings, compare against a reference method, and move the distance budget slider. The notebook generates the full results archive when run.
 
 ## Files
 | File | Content |
