@@ -10,8 +10,8 @@ This repository contains the code and results of our term project report. The pr
 | Resource | Open |
 | --- | --- |
 | Complete experiment notebook | [![Open in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/AbdurRahman04/AbdurRahman04-Decomposition-Search-for-Acceptance-Aware-Courier-Assignment-in-Crowdsourced-Delivery/blob/main/AA_CHRAP_extension_v4_documented.ipynb) |
-| Interactive results | **[Explore the dashboard](https://abdurrahman04.github.io/AbdurRahman04-Decomposition-Search-for-Acceptance-Aware-Courier-Assignment-in-Crowdsourced-Delivery/)** |
-| DEC replay on Shgardi data | **[Watch the DEC replay](https://abdurrahman04.github.io/AbdurRahman04-Decomposition-Search-for-Acceptance-Aware-Courier-Assignment-in-Crowdsourced-Delivery/search.html)** |
+| Interactive results | **[Explore the dashboard](https://abdurrahman04.github.io/AbdurRahman04-Decomposition-Search-for-Acceptance-Aware-Courier-Assignment-in-Crowdsourced-Delivery/?v=dec1)** |
+| DEC replay on Shgardi data | **[Watch the DEC replay](https://abdurrahman04.github.io/AbdurRahman04-Decomposition-Search-for-Acceptance-Aware-Courier-Assignment-in-Crowdsourced-Delivery/search.html?v=dec1)** |
 | Notebook source | [Read on GitHub](AA_CHRAP_extension_v4_documented.ipynb) |
 
 Use the dashboard to filter method rankings, compare against a reference method, and move the distance budget slider. The notebook generates the full results archive when run.
