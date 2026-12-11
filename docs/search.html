@@ -7,11 +7,25 @@
 body { margin: 0; color: #eff5ff; background: #101b2a; font: 16px/1.5 system-ui, sans-serif }
 main { max-width: 980px; margin: auto; padding: 24px }
 h1 { line-height: 1.1 } a { color: #a1d9ff }
-.embedded main { padding: 0 } .embedded nav,.embedded h1 { display: none }
+.embedded main { padding: 0; display: flow-root } .embedded nav,.embedded h1 { display: none }
 .controls { display:flex; gap:8px; flex-wrap:wrap; align-items:center }
 button { font:inherit; padding:6px 12px; color:white; border:1px solid #6286ac; background:#243c58; border-radius:7px; cursor:pointer }
 button:disabled { opacity:.55 }
-input { width:100%; accent-color:#80c9ff; margin:12px 0 }
+#run { background:#80c9ff; color:#102234; border-color:#80c9ff; font-weight:700; min-width:5em }
+#timeline { width:100%; accent-color:#80c9ff; margin:12px 0 }
+.chart-panel { margin:16px 0 10px; border:1px solid #344b63; border-radius:12px; background:#132136 }
+.chart-header { padding:12px 14px 0 }
+.chart-header h2 { margin:0 0 4px }
+.chart-legend { display:flex; flex-wrap:wrap; gap:6px 18px; margin:0; font-size:.86rem }
+.chart-legend span { display:inline-flex; align-items:center; gap:7px }
+.chart-legend span::before { content:''; width:20px; border-top:3px solid #80c9ff }
+.chart-legend .best::before { border-top:3px dashed #ffca83 }
+.chart-area { position:relative }
+#objective-chart { display:block; width:100%; height:clamp(230px, 40vw, 360px); cursor:crosshair }
+#objective-chart:focus-visible { outline:2px solid #80c9ff; outline-offset:-4px }
+.chart-tooltip { position:absolute; box-sizing:border-box; pointer-events:none; max-width:min(210px, calc(100% - 16px)); padding:8px 10px; background:#0c1728; border:1px solid #51739a; border-radius:6px; font-size:.81rem; box-shadow:0 4px 18px #0005 }
+.chart-tooltip span { display:block }
+.chart-hint { padding:0 14px; font-size:.85rem; color:#c4d5e8 }
 #metrics,#couriers { display:grid; grid-template-columns:repeat(auto-fit,minmax(118px,1fr)); gap:8px; margin:10px 0 }
 .card { background:#1b2c41; border:1px solid #324a64; border-radius:9px; padding:9px }
 .card strong,.card span { display:block } .card span { font-size:.87rem }
@@ -23,10 +37,21 @@ h2 { margin:12px 0 2px; font-size:1.1rem } p { margin:7px 0 12px }
 @media(prefers-reduced-motion:reduce){.request{transition:none}}
 </style>
 <main>
-<nav><a href="./">Project results</a></nav>
+<nav><a href="./?v=objective1">Project results</a></nav>
 <h1>DEC courier assignment replay</h1>
 <p>Replay a run of the project’s decomposition search on the original Shgardi instance with 5 couriers, 3 hubs and 40 requests.</p>
 <div class="controls"><button id="step">Step</button><button id="run">Play</button><button id="reset">Reset</button><span id="progress"></span></div>
+<section class="chart-panel" aria-labelledby="chart-heading">
+<div class="chart-header">
+<h2 id="chart-heading">Objective by recorded state</h2>
+<p class="chart-legend"><span>DEC objective</span><span class="best">Best feasible shown</span></p>
+</div>
+<div class="chart-area">
+<canvas id="objective-chart" tabindex="0" aria-label="Interactive DEC objective chart" aria-describedby="chart-hint"></canvas>
+<div class="chart-tooltip" id="chart-tooltip" hidden aria-hidden="true"><strong></strong><span></span><span></span></div>
+</div>
+<p class="chart-hint" id="chart-hint">Click or tap the chart to jump to a state. Use the arrow keys when the chart has focus.</p>
+</section>
 <input id="timeline" type="range" min="0" value="0" aria-label="Replay position">
 <div id="metrics"></div>
 <h2>Courier hub assignments</h2>
@@ -34,9 +59,10 @@ h2 { margin:12px 0 2px; font-size:1.1rem } p { margin:7px 0 12px }
 <h2>Delivery requests</h2>
 <p>Each tile is a request. Its color identifies the assigned courier. A white border marks a changed assignment.</p>
 <div id="requests"></div>
-<p>Recorded in a separate run of the notebook model with seed 42 and a 5 second DEC time limit. The replay shows selected search states, including candidates that violate model constraints and the final best feasible assignment.</p>
+<p>Recorded in a separate run of the notebook model with seed 42 and a 5 second DEC time limit. The chart connects selected search states. The gold line tracks the best feasible objective among the states shown.</p>
 </main>
-<script src="dec_trace.js?v=dec1"></script>
+<script src="dec_trace.js?v=objective1"></script>
+<script src="dec_chart.js?v=objective1"></script>
 <script>
 const get = id => document.getElementById(id);
 const frames = decTrace.frames;
@@ -44,10 +70,12 @@ const colors = ['#9dd9ff', '#ffc481', '#a7e9ab', '#e4b5fb', '#f5e38f'];
 const timeline = get('timeline');
 const run = get('run');
 const embedded = new URLSearchParams(location.search).has('embed');
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 let timer;
 let position = 0;
 document.body.classList.toggle('embedded', embedded);
 timeline.max = frames.length - 1;
+const chart = createDecObjectiveChart(get('objective-chart'), get('chart-tooltip'), frames, selectState);
 
 function card(label, value, color) {
   const item = document.createElement('div');
@@ -69,16 +97,18 @@ const tiles = frames[0].assignments.map((_, index) => {
   return tile;
 });
 
-function show(index) {
+function show(index, animate = false) {
   const previous = frames[position];
   position = index;
   const frame = frames[index];
   timeline.value = index;
+  timeline.setAttribute('aria-valuetext', `State ${index + 1} of ${frames.length}, objective ${frame.objective.toFixed(3)}`);
   get('progress').textContent = `State ${index + 1} of ${frames.length}`;
   get('step').disabled = index === frames.length - 1;
   get('metrics').replaceChildren(
     card('Search stage', frame.phase),
     card('Objective', frame.objective.toFixed(3)),
+    card('Best feasible shown', chart.bestAt(index)?.toFixed(3) ?? 'None yet'),
     card('Feasibility', frame.feasible ? 'Feasible' : 'Violates constraints'),
     card('Evaluations', frame.evaluations)
   );
@@ -96,6 +126,7 @@ function show(index) {
     tile.title = `Request ${request + 1} · ${courier < 0 ? 'Unassigned' : `Courier ${courier + 1}`} · ${hub >= 0 ? `Hub ${hub + 1}` : 'No active hub'}`;
     tile.setAttribute('aria-label', tile.title);
   });
+  chart.show(index, animate && !reducedMotion);
 }
 
 function pause() {
@@ -105,8 +136,13 @@ function pause() {
 }
 
 function advance() {
-  if (position < frames.length - 1) show(position + 1);
+  if (position < frames.length - 1) show(position + 1, true);
   if (position === frames.length - 1) pause();
+}
+
+function selectState(index) {
+  pause();
+  show(index);
 }
 
 function play() {
@@ -116,10 +152,10 @@ function play() {
 }
 
 get('step').addEventListener('click', () => { pause(); advance(); });
-get('reset').addEventListener('click', () => { pause(); show(0); });
+get('reset').addEventListener('click', () => selectState(0));
 run.addEventListener('click', () => timer === undefined ? play() : pause());
-timeline.addEventListener('input', () => { pause(); show(Number(timeline.value)); });
+timeline.addEventListener('input', () => selectState(Number(timeline.value)));
 show(0);
-if (embedded && !matchMedia('(prefers-reduced-motion: reduce)').matches) play();
+if (embedded && !reducedMotion) play();
 </script>
 </html>

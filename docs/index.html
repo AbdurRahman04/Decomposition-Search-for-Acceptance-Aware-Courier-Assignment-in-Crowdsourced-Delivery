@@ -23,8 +23,7 @@ tr.active { background: #e1f4f2 }
 a { color: #075c87 }
 .demo { background: #101b2a; color: #edf4ff; }
 .demo a { color: #a1d9ff; }
-.demo iframe { width: 100%; height: 630px; display: block; border: 0; }
-@media(max-width: 680px) { .demo iframe { height: 930px; } }
+.demo iframe { width: 100%; height: 890px; display: block; border: 0; }
 #budget-line { position: absolute; inset: 0 auto 0 0; width: 2px; background: #986016; pointer-events: none; transition: left .15s ease; }
 #plot button.over-budget { opacity: .35; }
 @media(prefers-reduced-motion: reduce) { #budget-line { transition: none; } }
@@ -49,8 +48,8 @@ select { font: inherit; color: inherit; padding: 6px; border: 1px solid #91a7b8;
 </header>
 <section class="demo">
 <h2>Watch DEC assign couriers and requests</h2>
-<iframe src="search.html?embed&v=dec1" title="DEC replay using the original Shgardi data"></iframe>
-<a href="search.html?v=dec1">Open the DEC replay on its own</a>
+<iframe id="dec-replay" src="search.html?embed&amp;v=objective1" title="Interactive DEC objective chart and assignment replay"></iframe>
+<a href="search.html?v=objective1">Open the DEC replay on its own</a>
 </section>
 <section>
 <h2>Mean rank by method</h2>
@@ -78,6 +77,22 @@ select { font: inherit; color: inherit; padding: 6px; border: 1px solid #91a7b8;
 <p>Source: project notebook, Sections 15 and 20. The values shown were transcribed from the notebook’s reported results.</p>
 </main>
 <script>
+const replay = document.querySelector('#dec-replay');
+let replayResize;
+function fitReplay() {
+  replayResize?.disconnect();
+  const content = replay.contentDocument?.querySelector('main');
+  if (!content) return;
+  const resize = () => {
+    replay.style.height = `${Math.ceil(content.getBoundingClientRect().height) + 1}px`;
+  };
+  replayResize = new ResizeObserver(resize);
+  replayResize.observe(content);
+  resize();
+}
+replay.addEventListener('load', fitReplay);
+fitReplay();
+
 const ranks = Object.entries({DEC:1.3, ALNS:2.1, GEO:3.3, ATS:4.0, SA:4.7, TS:6.2, VNS:7.0, GA:7.6, AGA:8.8});
 const filters = document.querySelector('#filters');
 const reference = document.querySelector('#reference');
