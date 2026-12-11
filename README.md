@@ -9,14 +9,14 @@ This repository contains the code and results of our term project report. The pr
 
 | Resource | Open |
 | --- | --- |
-| Complete experiment notebook | [![Open in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/AbdurRahman04/AbdurRahman04-Decomposition-Search-for-Acceptance-Aware-Courier-Assignment-in-Crowdsourced-Delivery/blob/main/AA_CHRAP_extension_v4_documented.ipynb) |
-| Interactive results | **[Explore the dashboard](https://abdurrahman04.github.io/AbdurRahman04-Decomposition-Search-for-Acceptance-Aware-Courier-Assignment-in-Crowdsourced-Delivery/?v=couriers1)** |
-| DEC replay on Shgardi data | **[Open the courier route view](https://abdurrahman04.github.io/AbdurRahman04-Decomposition-Search-for-Acceptance-Aware-Courier-Assignment-in-Crowdsourced-Delivery/?v=couriers1#dec-chart)** |
+| Complete experiment notebook | [![Open in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/AbdurRahman04/Decomposition-Search-for-Acceptance-Aware-Courier-Assignment-in-Crowdsourced-Delivery/blob/main/AA_CHRAP_extension_v4_documented.ipynb) |
+| Interactive results | **[Explore the dashboard](https://abdurrahman04.github.io/Decomposition-Search-for-Acceptance-Aware-Courier-Assignment-in-Crowdsourced-Delivery/)** |
+| DEC replay on Shgardi data | **[Open the courier route view](https://abdurrahman04.github.io/Decomposition-Search-for-Acceptance-Aware-Courier-Assignment-in-Crowdsourced-Delivery/#dec-chart)** |
 | Notebook source | [Read on GitHub](AA_CHRAP_extension_v4_documented.ipynb) |
 
 ### Courier route view on the Shgardi instance
 
-[![Courier origins, hubs and delivery requests in the Shgardi instance](docs/dec_courier_view.png)](https://abdurrahman04.github.io/AbdurRahman04-Decomposition-Search-for-Acceptance-Aware-Courier-Assignment-in-Crowdsourced-Delivery/?v=couriers1#dec-chart)
+[![Courier origins, hubs and delivery requests in the Shgardi instance](docs/dec_courier_view.png)](https://abdurrahman04.github.io/Decomposition-Search-for-Acceptance-Aware-Courier-Assignment-in-Crowdsourced-Delivery/#dec-chart)
 
 Open the courier view to replay DEC, inspect assignments, and trace a delivery from its courier through the assigned hub to the request. The map uses the model’s straight travel legs and the original Shgardi locations in relative kilometers. Truck, bike and van icons are illustrative. The dashboard also has method rankings and a distance budget slider. The notebook generates the full results archive when run.
 
