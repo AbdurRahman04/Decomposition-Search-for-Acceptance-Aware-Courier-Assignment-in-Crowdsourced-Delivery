@@ -21,6 +21,16 @@ table { width: 100%; border-collapse: collapse; text-align: left }
 td, th { padding: 8px; border-bottom: 1px solid #d6e0e9 }
 tr.active { background: #e1f4f2 }
 a { color: #075c87 }
+.insight { padding: 14px 16px; background: #e1f4f2; border-left: 4px solid #087b77; border-radius: 6px }
+input[type="range"] { width: 100%; accent-color: #087b77 }
+.controls { display: flex; flex-wrap: wrap; gap: 8px }
+#plot { position: relative; margin: 20px 14px 10px; height: 190px; border: solid #91a7b8; border-width: 0 0 1px 1px; background: linear-gradient(#dce6ee 1px, transparent 1px) 0 0 / 100% 25% }
+#plot button { position: absolute; transform: translate(-50%, 50%); width: 24px; height: 24px; border-radius: 50%; border: 2px solid #087b77; padding: 0 }
+#plot button[aria-pressed="true"] { background: #087b77 }
+.axis { display: flex; justify-content: space-between; font-size: .85rem; gap: 8px; margin: 0 14px }
+.axis-title { font-size: .85rem; margin-bottom: 0 }
+#tradeoff tr.over-budget { color: #4c6070; background: #f3f6f8 }
+select { font: inherit; color: inherit; padding: 6px; border: 1px solid #91a7b8; border-radius: 5px }
 </style>
 </head>
 <body>
@@ -34,12 +44,22 @@ a { color: #075c87 }
 <h2>Mean rank by method</h2>
 <p>Reported over ten instances. Lower ranks indicate better performance.</p>
 <fieldset><legend>Show methods</legend><div id="filters"></div></fieldset>
-<div id="ranks" aria-live="polite"></div>
+<label for="reference">Compare against</label><select id="reference"></select>
+<p id="rank-insight" class="insight" aria-live="polite"></p>
+<div id="ranks"></div>
+<p>DEC finished ahead of ALNS on seven of ten instances. The Holm adjusted comparison gave <i>p</i> = 0.131.</p>
 </section>
 <section>
 <h2>Acceptance and distance</h2>
 <p>Three reported settings for the Shgardi case with 40 requests. Select a setting to highlight its result.</p>
-<div id="settings"></div>
+<label for="budget">Distance budget <output id="budget-value" for="budget">240 km</output></label>
+<input type="range" id="budget" min="190" max="290" step="1" value="240">
+<p id="budget-insight" class="insight" aria-live="polite"></p>
+<p class="axis-title">Expected acceptances · 28 to 32</p>
+<div id="plot" role="group" aria-label="Acceptance versus distance plot"></div>
+<p class="axis"><span>190 km</span><span>Travel distance</span><span>290 km</span></p>
+<p>Select a point or setting to compare it with the minimum distance plan.</p>
+<div id="settings" class="controls"></div>
 <p id="selection" aria-live="polite"></p>
 <table><thead><tr><th>Setting</th><th>Expected acceptances</th><th>Distance (km)</th></tr></thead><tbody id="tradeoff"></tbody></table>
 </section>
@@ -48,17 +68,32 @@ a { color: #075c87 }
 <script>
 const ranks = Object.entries({DEC:1.3, ALNS:2.1, GEO:3.3, ATS:4.0, SA:4.7, TS:6.2, VNS:7.0, GA:7.6, AGA:8.8});
 const filters = document.querySelector('#filters');
+const reference = document.querySelector('#reference');
+for (const [method] of ranks) reference.add(new Option(method, method));
+reference.value = 'ALNS';
+const rankInsight = document.querySelector('#rank-insight');
 const rankChart = document.querySelector('#ranks');
 function renderRanks() {
   rankChart.replaceChildren();
-  for (const input of filters.querySelectorAll('input:checked')) {
+  const visible = [...filters.querySelectorAll('input:checked')];
+  for (const input of visible) {
     const [method, rank] = ranks[Number(input.value)];
     const row = document.createElement('div');
     row.className = 'rank';
     row.innerHTML = `<span>${method}</span><meter min="0" max="9" value="${rank}" aria-label="${method} mean rank"></meter><span>${rank.toFixed(1)}</span>`;
     rankChart.append(row);
   }
-  if (!rankChart.children.length) rankChart.textContent = 'Select a method to show its rank.';
+  if (!visible.length) {
+    rankInsight.textContent = 'Select a method to see how it compares.';
+    return;
+  }
+  const [leader, leaderRank] = ranks[Number(visible[0].value)];
+  const referenceRank = ranks.find(([method]) => method === reference.value)[1];
+  const difference = leaderRank - referenceRank;
+  const comparison = difference === 0
+    ? `This is also the rank of ${reference.value}.`
+    : `Its mean rank is ${Math.abs(difference).toFixed(1)} points ${difference < 0 ? 'lower' : 'higher'} than ${reference.value}.`;
+  rankInsight.textContent = `${leader} leads the ${visible.length} selected methods with a mean rank of ${leaderRank.toFixed(1)}. ${comparison}`;
 }
 ranks.forEach(([method], index) => {
   const label = document.createElement('label');
@@ -66,15 +101,25 @@ ranks.forEach(([method], index) => {
   filters.append(label);
 });
 filters.addEventListener('change', renderRanks);
+reference.addEventListener('change', renderRanks);
 renderRanks();
 const plans = [['Minimum distance', 28.76, 200.88], ['α = 0.5', 31.17, 230.54], ['Acceptance only', 31.43, 280.05]];
 const settings = document.querySelector('#settings');
 const table = document.querySelector('#tradeoff');
+const plot = document.querySelector('#plot');
+const budget = document.querySelector('#budget');
+const budgetValue = document.querySelector('#budget-value');
+const budgetInsight = document.querySelector('#budget-insight');
 function selectPlan(index) {
   [...settings.children].forEach((button, i) => button.setAttribute('aria-pressed', String(index === i)));
+  [...plot.children].forEach((button, i) => button.setAttribute('aria-pressed', String(index === i)));
   [...table.children].forEach((row, i) => row.classList.toggle('active', index === i));
   const [name, acceptances, distance] = plans[index];
-  document.querySelector('#selection').textContent = `${name} · ${acceptances.toFixed(2)} expected acceptances · ${distance.toFixed(2)} km`;
+  const [, baselineAcceptances, baselineDistance] = plans[0];
+  const details = index === 0
+    ? 'This is the comparison baseline.'
+    : `Compared with minimum distance, this adds ${(acceptances - baselineAcceptances).toFixed(2)} expected acceptances and ${(distance - baselineDistance).toFixed(2)} km.`;
+  document.querySelector('#selection').textContent = `${name} · ${acceptances.toFixed(2)} expected acceptances · ${distance.toFixed(2)} km. ${details}`;
 }
 plans.forEach(([name, acceptances, distance], index) => {
   const button = document.createElement('button');
@@ -82,9 +127,33 @@ plans.forEach(([name, acceptances, distance], index) => {
   button.textContent = name;
   button.addEventListener('click', () => selectPlan(index));
   settings.append(button);
+  const point = document.createElement('button');
+  point.type = 'button';
+  point.style.left = `${distance - 190}%`;
+  point.style.bottom = `${(acceptances - 28) * 25}%`;
+  point.title = `${name}: ${acceptances} expected acceptances, ${distance} km`;
+  point.setAttribute('aria-label', point.title);
+  point.addEventListener('click', () => selectPlan(index));
+  plot.append(point);
   const row = table.insertRow();
   for (const value of [name, acceptances.toFixed(2), distance.toFixed(2)]) row.insertCell().textContent = value;
 });
+function updateBudget() {
+  const limit = Number(budget.value);
+  budgetValue.textContent = `${limit} km`;
+  const eligible = plans.filter(([, , distance]) => distance <= limit);
+  table.querySelectorAll('tr').forEach((row, index) => {
+    row.classList.toggle('over-budget', plans[index][2] > limit);
+  });
+  if (!eligible.length) {
+    budgetInsight.textContent = 'None of the three reported plans fit. The shortest reported plan covers 200.88 km.';
+    return;
+  }
+  const [name, acceptances, distance] = eligible.reduce((best, plan) => plan[1] > best[1] ? plan : best);
+  budgetInsight.textContent = `Among the reported plans within ${limit} km, ${name} has the most expected acceptances: ${acceptances.toFixed(2)} over ${distance.toFixed(2)} km.`;
+}
+budget.addEventListener('input', updateBudget);
+updateBudget();
 selectPlan(1);
 </script>
 </body>
